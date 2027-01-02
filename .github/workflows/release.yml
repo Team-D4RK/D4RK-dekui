@@ -1,0 +1,56 @@
+name: D4RK Dekui Release
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: d4rk-release
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      value: ${{ steps.read.outputs.value }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: read
+        run: |
+          set -euo pipefail
+          value=$(python3 tools/mm3d/release_version.py)
+          if git ls-remote --exit-code --tags origin "refs/tags/v$value"; then
+            echo "::error::Tag v$value already exists. Update resources/mm3d/release-version.txt."
+            exit 1
+          fi
+          echo "value=$value" >> "$GITHUB_OUTPUT"
+  windows:
+    needs: version
+    uses: ./.github/workflows/mm3d-windows-test.yml
+  macos:
+    needs: version
+    uses: ./.github/workflows/mm3d-macos-test.yml
+  linux:
+    needs: version
+    uses: ./.github/workflows/mm3d-deck-test.yml
+  publish:
+    needs: [version, windows, macos, linux]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: D4RK-Dekui-*
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ needs.version.outputs.value }}
+          name: D4RK Dekui ${{ needs.version.outputs.value }}
+          target_commitish: ${{ github.sha }}
+          draft: true
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            dist/**/*-Windows-x64.zip
+            dist/**/*-macOS-arm64.zip
+            dist/**/*-Linux-x86_64.AppImage
+            dist/**/*-Source.tar.gz

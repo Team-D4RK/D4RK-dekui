@@ -53,6 +53,7 @@ jobs:
           set -euo pipefail
           docker run --rm --user "$(id -u):$(id -g)" \
             -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
+            -e GITHUB_REF \
             -e CCACHE_DIR=/workspace/.ccache -e CCACHE_BASEDIR=/workspace \
             -e CCACHE_MAXSIZE -e CCACHE_COMPILERCHECK \
             -e EXTRA_QT_PLUGINS -e EXTRA_PLATFORM_PLUGINS \
